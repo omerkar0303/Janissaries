@@ -15,5 +15,17 @@ const badRequest = (msg = 'Invalid request', details) => new HttpError(400, msg,
 const unauthorized = (msg = 'Authentication required') => new HttpError(401, msg);
 const forbidden = (msg = 'Forbidden') => new HttpError(403, msg);
 const conflict = (msg = 'Conflict') => new HttpError(409, msg);
+const unsupportedMediaType = (msg = 'Content-Type must be application/json') =>
+  new HttpError(415, msg);
+const tooManyRequests = (msg = 'Too many attempts. Please try again later.') =>
+  new HttpError(429, msg);
 
-module.exports = { HttpError, badRequest, unauthorized, forbidden, conflict };
+module.exports = {
+  HttpError,
+  badRequest,
+  unauthorized,
+  forbidden,
+  conflict,
+  unsupportedMediaType,
+  tooManyRequests,
+};
