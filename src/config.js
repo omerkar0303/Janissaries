@@ -59,6 +59,12 @@ function loadConfig() {
     port: intFromEnv('PORT', 3000, 1, 65535),
     sessionSecret,
     sessionTtlMs: intFromEnv('SESSION_TTL_HOURS', 8, 1, 24 * 7) * 60 * 60 * 1000,
+    // __Host- prefix forces Secure + Path=/ + no Domain in browsers; only usable over HTTPS.
+    sessionCookieName: env === 'production' ? '__Host-sid' : 'sid',
+    rateLimits: Object.freeze({
+      login: Object.freeze({ windowMs: 15 * 60 * 1000, max: 10 }), // failed attempts only
+      register: Object.freeze({ windowMs: 60 * 60 * 1000, max: 5 }),
+    }),
     bcryptRounds: intFromEnv('BCRYPT_ROUNDS', env === 'test' ? 4 : 12, 4, 15),
     dbPath: resolvePath(process.env.DB_PATH || (env === 'test' ? ':memory:' : 'data/app.db')),
     uploadDir,
