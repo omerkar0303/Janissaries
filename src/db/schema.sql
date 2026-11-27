@@ -12,7 +12,8 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   role          TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
   phone         TEXT CHECK (phone IS NULL OR length(phone) <= 20),
-  bio           TEXT CHECK (bio IS NULL OR length(bio) <= 1000),
+  bio           TEXT CHECK (bio IS NULL OR length(bio) <= 1000),   -- public bio
+  private_bio   TEXT CHECK (private_bio IS NULL OR length(private_bio) <= 1000),
   is_disabled   INTEGER NOT NULL DEFAULT 0 CHECK (is_disabled IN (0, 1)),
   created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   updated_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
