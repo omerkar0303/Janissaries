@@ -51,4 +51,51 @@ function makeAdmin(userId) {
   getDb().prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(userId);
 }
 
-module.exports = { makeApp, register, sessionCookie, uniqueName, makeAdmin, PASSWORD, getDb };
+/**
+ * Authenticated request builder for a registered user: as(app, a).post(url).send(body).
+ * Sets the session cookie and the CSRF token header.
+ */
+function as(app, who) {
+  const agent = request(app);
+  const wrap = (method) => (url) => {
+    const req = agent[method](url).set('Cookie', who.cookie);
+    return method === 'get' ? req : req.set('X-CSRF-Token', who.csrf);
+  };
+  return { get: wrap('get'), post: wrap('post'), patch: wrap('patch'), delete: wrap('delete') };
+}
+
+async function createProject(app, who, body = {}) {
+  const res = await as(app, who)
+    .post('/api/projects')
+    .send({ name: body.name || uniqueName('proj'), ...body });
+  if (res.status !== 201) throw new Error(`createProject failed: ${res.status} ${res.text}`);
+  return res.body.project;
+}
+
+async function createTask(app, who, projectId, body = {}) {
+  const res = await as(app, who)
+    .post(`/api/projects/${projectId}/tasks`)
+    .send({ title: body.title || uniqueName('task'), ...body });
+  if (res.status !== 201) throw new Error(`createTask failed: ${res.status} ${res.text}`);
+  return res.body.task;
+}
+
+async function createComment(app, who, taskId, body = 'hello') {
+  const res = await as(app, who).post(`/api/tasks/${taskId}/comments`).send({ body });
+  if (res.status !== 201) throw new Error(`createComment failed: ${res.status} ${res.text}`);
+  return res.body.comment;
+}
+
+module.exports = {
+  makeApp,
+  register,
+  sessionCookie,
+  uniqueName,
+  makeAdmin,
+  as,
+  createProject,
+  createTask,
+  createComment,
+  PASSWORD,
+  getDb,
+};
