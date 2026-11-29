@@ -1,12 +1,15 @@
 'use strict';
 
-// Creates demo accounts (one admin, two users). Idempotent: existing usernames are skipped.
+// Creates demo accounts (one admin, two users) and a small demo board. Idempotent.
 // The password comes from SEED_PASSWORD in .env — nothing is hardcoded.
 
 const bcrypt = require('bcryptjs');
 const config = require('../config');
 const { getDb, closeDb } = require('./index');
 const users = require('../models/userModel');
+const projects = require('../models/projectModel');
+const tasks = require('../models/taskModel');
+const comments = require('../models/commentModel');
 
 const PLACEHOLDER = 'change-me-seed-password';
 
@@ -35,6 +38,50 @@ async function main() {
     users.create({ ...acc, passwordHash });
     console.log(`[seed] created ${acc.role} ${acc.username}`);
   }
+
+  seedDemoProjects();
+}
+
+/**
+ * Minimal demo board: alice owns one public project (tasks + comments from alice and bob)
+ * and one private project (visible only to alice and admins). Skipped if alice already
+ * owns any project, so re-running the seed does not duplicate data.
+ */
+function seedDemoProjects() {
+  const db = getDb();
+  const alice = users.findAuthByUsername('alice');
+  const bob = users.findAuthByUsername('bob');
+  if (!alice || !bob) return;
+
+  const existing = db.prepare('SELECT COUNT(*) AS n FROM projects WHERE owner_id = ?').get(alice.id).n;
+  if (existing > 0) {
+    console.log('[seed] demo projects already exist, skipping');
+    return;
+  }
+
+  db.transaction(() => {
+    const pub = projects.create({
+      ownerId: alice.id,
+      name: 'Website Relaunch',
+      description: 'Public demo project: anyone logged in can view it and comment.',
+      visibility: 'public',
+    });
+    const t1 = tasks.create({ projectId: pub.id, createdBy: alice.id, title: 'Design landing page', status: 'doing', priority: 'high', position: 0 });
+    tasks.create({ projectId: pub.id, createdBy: alice.id, title: 'Write copy for About page', status: 'todo', priority: 'medium', position: 1 });
+    tasks.create({ projectId: pub.id, createdBy: alice.id, title: 'Set up analytics', status: 'done', priority: 'low', position: 2 });
+    comments.create({ taskId: t1.id, authorId: bob.id, body: 'Could we try a darker header?' });
+    comments.create({ taskId: t1.id, authorId: alice.id, body: 'Good idea, I will add a variant.' });
+
+    const priv = projects.create({
+      ownerId: alice.id,
+      name: 'Alice Private Notes',
+      description: 'Private demo project: only alice and admins can see it.',
+      visibility: 'private',
+    });
+    tasks.create({ projectId: priv.id, createdBy: alice.id, title: 'Prepare salary review', status: 'todo', priority: 'high', position: 0 });
+    tasks.create({ projectId: priv.id, createdBy: alice.id, title: 'Draft Q3 budget', status: 'doing', priority: 'medium', position: 1 });
+  })();
+  console.log('[seed] created demo projects (1 public, 1 private) with tasks and comments');
 }
 
 main()

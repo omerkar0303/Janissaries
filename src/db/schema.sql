@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   created_by  TEXT REFERENCES users(id) ON DELETE SET NULL,
   title       TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 200),
   description TEXT NOT NULL DEFAULT '' CHECK (length(description) <= 5000),
-  status      TEXT NOT NULL DEFAULT 'todo' CHECK (status IN ('todo', 'in_progress', 'done')),
+  status      TEXT NOT NULL DEFAULT 'todo' CHECK (status IN ('todo', 'doing', 'done')),
   priority    TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('low', 'medium', 'high')),
   due_date    TEXT CHECK (due_date IS NULL OR due_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
   position    INTEGER NOT NULL DEFAULT 0 CHECK (position >= 0),
