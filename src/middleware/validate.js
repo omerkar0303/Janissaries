@@ -42,6 +42,21 @@ function validateBody(schema) {
   };
 }
 
+/**
+ * Validates the query string against a strict zod schema. The parsed value goes to
+ * req.validQuery (Express 5's req.query is a read-only getter).
+ */
+function validateQuery(schema) {
+  return (req, res, next) => {
+    const result = schema.safeParse({ ...req.query });
+    if (!result.success) {
+      return next(badRequest('Invalid query', toSafeDetails(result.error.issues)));
+    }
+    req.validQuery = result.data;
+    return next();
+  };
+}
+
 /** Malformed IDs get the same 403 as forbidden/nonexistent resources. */
 function validateUuidParam(name) {
   return (req, res, next) => {
@@ -50,4 +65,4 @@ function validateUuidParam(name) {
   };
 }
 
-module.exports = { validateBody, validateUuidParam, toSafeDetails };
+module.exports = { validateBody, validateQuery, validateUuidParam, toSafeDetails };

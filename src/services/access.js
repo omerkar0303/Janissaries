@@ -34,10 +34,99 @@ function canManageUser(actor, target) {
   return isAdmin(actor) && Boolean(target) && !isSelf(actor, target);
 }
 
+// ---------- Projects / tasks / comments (Phase 3) ----------
+// A "project-like" target is anything carrying the parent project's owner and visibility:
+// a project row ({ owner_id, visibility }) or a task/comment row
+// ({ project_owner_id, project_visibility }) as loaded by the models.
+
+function projectOwnerOf(target) {
+  return target.project_owner_id !== undefined ? target.project_owner_id : target.owner_id;
+}
+
+function projectVisibilityOf(target) {
+  return target.project_visibility !== undefined ? target.project_visibility : target.visibility;
+}
+
+function isProjectOwner(actor, target) {
+  return Boolean(actor && target && projectOwnerOf(target) === actor.id);
+}
+
+function isPublicProject(target) {
+  return Boolean(target) && projectVisibilityOf(target) === 'public';
+}
+
+/** Read a project and its tasks: public projects for everyone, private for owner/admin only. */
+function canViewProject(actor, target) {
+  if (!actor || !target) return false;
+  return isPublicProject(target) || isProjectOwner(actor, target) || isAdmin(actor);
+}
+
+/** Edit project fields: owner only (admins moderate by deleting, not editing). */
+function canEditProject(actor, target) {
+  return isProjectOwner(actor, target);
+}
+
+/** Delete a project: owner or any admin. */
+function canDeleteProject(actor, target) {
+  return Boolean(target) && (isProjectOwner(actor, target) || isAdmin(actor));
+}
+
+/** Create tasks in a project: project owner only. */
+function canCreateTask(actor, project) {
+  return isProjectOwner(actor, project);
+}
+
+/** Edit a task: the owner of its project only. */
+function canEditTask(actor, task) {
+  return isProjectOwner(actor, task);
+}
+
+/** Delete a task: project owner or any admin. */
+function canDeleteTask(actor, task) {
+  return Boolean(task) && (isProjectOwner(actor, task) || isAdmin(actor));
+}
+
+/**
+ * Comments exist only on public projects. On a private project, reading and writing
+ * comments is forbidden for everyone, including the owner and admins.
+ * (Any logged-in user can view a public project, so no further check is needed.)
+ */
+function canReadComments(actor, task) {
+  return Boolean(actor) && isPublicProject(task);
+}
+
+function canComment(actor, task) {
+  return Boolean(actor) && isPublicProject(task);
+}
+
+/** Edit a comment: its author only, while the project is public. */
+function canEditComment(actor, comment) {
+  return Boolean(actor && comment) && isPublicProject(comment) && comment.author_id === actor.id;
+}
+
+/** Delete a comment: its author or any admin, while the project is public. */
+function canDeleteComment(actor, comment) {
+  return (
+    Boolean(actor && comment) &&
+    isPublicProject(comment) &&
+    (comment.author_id === actor.id || isAdmin(actor))
+  );
+}
+
 module.exports = {
   isAdmin,
   canViewPublicProfile,
   canViewPrivateProfile,
   canEditProfile,
   canManageUser,
+  canViewProject,
+  canEditProject,
+  canDeleteProject,
+  canCreateTask,
+  canEditTask,
+  canDeleteTask,
+  canReadComments,
+  canComment,
+  canEditComment,
+  canDeleteComment,
 };
