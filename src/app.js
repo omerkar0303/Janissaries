@@ -11,6 +11,10 @@ const { createRateLimiters } = require('./middleware/rateLimit');
 const { createAuthRouter } = require('./routes/auth');
 const { createUsersRouter } = require('./routes/users');
 const { createAdminRouter } = require('./routes/admin');
+const { createProjectsRouter } = require('./routes/projects');
+const { createTasksRouter } = require('./routes/tasks');
+const { createCommentsRouter } = require('./routes/comments');
+const { createSearchRouter } = require('./routes/search');
 
 /**
  * @param {object} [options]
@@ -48,7 +52,12 @@ function createApp(options = {}) {
   api.use('/users', createUsersRouter());
   api.use('/admin', createAdminRouter());
 
-  // Phase 3+: projects, tasks, comments, attachments routers mount here.
+  api.use('/projects', createProjectsRouter());
+  api.use('/tasks', createTasksRouter());
+  api.use('/comments', createCommentsRouter());
+  api.use('/search', createSearchRouter());
+
+  // Phase 4+: attachments router mounts here.
 
   api.use(apiNotFound);
   app.use('/api', api);
