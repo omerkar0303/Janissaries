@@ -43,3 +43,27 @@ Exceeding a limit returns `429 {"error":"Too many attempts. Please try again lat
 - All decisions live in `src/services/access.js`; the user's role is re-read from the DB on every request (never trusted from the client).
 - Profiles: public fields (`username`, `bio`) visible to any logged-in user; private fields (`email`, `phone`, `private_bio`) only to the owner and admins via `GET /api/users/:id/private`. Only the owner can edit their profile (`bio`, `private_bio`, `phone`); `role`, `email`, `id` are not accepted.
 - Admin endpoints (`/api/admin/*`) require `role = 'admin'` server-side.
+
+## Projects, tasks, comments (Phase 3)
+
+Request pipeline on every resource route: `requireAuth` (401) → UUID check on the path param (403) → load resource + `access.js` check (403) → strict zod body/query validation (400). The access check runs **before** validation, so a forbidden caller never learns anything from validation errors.
+
+| Action | Owner | Other user | Admin |
+|---|---|---|---|
+| Read project / its tasks | ✅ | public only | ✅ all |
+| Create project | ✅ (as self) | ✅ (as self) | ✅ (as self) |
+| Update project | ✅ | ❌ | ❌ |
+| Delete project (cascades) | ✅ | ❌ | ✅ |
+| Create / update task | ✅ (project owner) | ❌ | ❌ |
+| Delete task | ✅ | ❌ | ✅ |
+| Read / create comments | public projects only | public projects only | public projects only |
+| Update comment | author only | author only | ❌ |
+| Delete comment | author | author | ✅ (public projects) |
+
+- **Comments only on public projects.** On a private project, reading or writing comments is 403 for everyone, including the owner and admins. If a project is switched to private, its comments become inaccessible.
+- **IDOR**: tasks/comments are loaded together with their parent project's `owner_id` and `visibility` in one query, so the decision is always made against the real parent, never against client-supplied IDs. `owner_id`, `project_id`, `created_by`, `author_id`, `id`, `role` are rejected by strict schemas.
+- **Admins moderate by deleting**; they cannot create or edit content in other users' projects.
+- **Search (F7) and list endpoints**: the visibility rule `(visibility = 'public' OR owner_id = ? OR ? = 1)` is part of the SQL `WHERE` clause, so unauthorized rows are never read. All values are bound parameters; `LIKE` input is escaped (`%`, `_`, `\`) with `ESCAPE '\'`. `ORDER BY` columns come from constant allowlist maps.
+- **Query strings**: strict zod schemas; unknown keys, repeated params, out-of-range `limit` (1–100, search 1–50) → 400 with fixed messages (input is never echoed).
+- **DTOs**: projects/tasks/comments embed only `{id, username}` of related users; internal access-check columns are not returned.
+- **Schema migration**: task `status` changed to `todo|doing|done`. Existing databases are rebuilt with SQLite's table-rebuild procedure (foreign keys off during the swap so comments/attachments are not cascade-deleted; `foreign_key_check` must pass), mapping `in_progress` → `doing`.
