@@ -67,3 +67,60 @@ Request pipeline on every resource route: `requireAuth` (401) → UUID check on 
 - **Query strings**: strict zod schemas; unknown keys, repeated params, out-of-range `limit` (1–100, search 1–50) → 400 with fixed messages (input is never echoed).
 - **DTOs**: projects/tasks/comments embed only `{id, username}` of related users; internal access-check columns are not returned.
 - **Schema migration**: task `status` changed to `todo|doing|done`. Existing databases are rebuilt with SQLite's table-rebuild procedure (foreign keys off during the swap so comments/attachments are not cascade-deleted; `foreign_key_check` must pass), mapping `in_progress` → `doing`.
+
+## Attachments (Phase 4)
+
+### Access
+
+Attachments follow their task's rules. Request pipeline for uploads, in this order — **nothing is parsed or buffered before step 5**:
+
+1. `checkOrigin`: a foreign `Origin` or `Sec-Fetch-Site: cross-site` → 403.
+2. Content-type gate: `POST /api/tasks/:taskId/attachments` must be `multipart/form-data` (415 otherwise); every other API route still accepts JSON bodies only.
+3. Session + CSRF: `X-CSRF-Token` must match the session (403). Multipart is a "simple" CORS type a cross-site form can send, so this header — which a form cannot set — is what blocks CSRF here.
+4. `requireAuth` (401) → UUID check → load task + `access.canUploadAttachment` (403) → per-task count pre-check (409).
+5. multer (memory storage, bounded) → content checks → write to disk → insert row.
+
+| Action | Owner (public) | Other user (public) | Admin (public) | Owner (private) | Other user (private) | Admin (private) |
+|---|---|---|---|---|---|---|
+| Upload | ✅ | 403 | 403 | ✅ | 403 | 403 |
+| List / metadata | ✅ | ✅ | ✅ | ✅ | 403 | ✅ |
+| Download | ✅ | ✅ | ✅ | ✅ | 403 | ✅ |
+| Delete | ✅ | 403 | ✅ | ✅ | 403 | ✅ |
+
+Logged out → 401. Nonexistent attachment/task, malformed ID, and forbidden all return the identical `403 {"error":"Forbidden"}`. Attachment rows are loaded joined with their task's project (`owner_id`, `visibility`), so a project switched to private immediately blocks other users' downloads.
+
+### Limits
+
+- Allowed types: PNG, JPEG, GIF, PDF, TXT. Everything else (HTML, SVG, JS, XML, executables, …) → 400.
+- 5 MB per file (`MAX_UPLOAD_BYTES`) → 413; 10 files per task (`MAX_ATTACHMENTS_PER_TASK`) → 409. The limit is re-checked inside the `INSERT … SELECT … WHERE (SELECT COUNT(*) …) < ?` statement, so concurrent uploads cannot exceed it.
+- One part per request: one file field named `file`, no text fields (multer `files: 1`, `fields: 0`, `parts: 1`) → 400 otherwise.
+- Error messages are fixed strings; the filename and file content are never echoed.
+
+### File type checks (`src/services/fileCheck.js`)
+
+A file is accepted only if three things agree: the type **detected from its bytes**, the type implied by the **extension** of the sanitized filename, and the **MIME type** the client declared. The stored and served MIME is the detected one.
+
+| Type | Content check |
+|---|---|
+| PNG | `89 50 4E 47 0D 0A 1A 0A` |
+| JPEG | `FF D8 FF` |
+| GIF | `GIF87a` / `GIF89a` |
+| PDF | `%PDF-` at offset 0 |
+| TXT | valid UTF-8 (strict decoder) and no NUL bytes |
+
+**What the TXT check guarantees:** the file decodes as valid UTF-8 and contains no NUL bytes, so binary files (images, executables, archives) cannot be uploaded under a `.txt` name.
+
+**What it does NOT guarantee:** it does not look at what the text says. A `.txt` file may contain HTML, `<script>` tags, JavaScript, or other markup — that is still valid UTF-8. Such content is made harmless by how it is served, not by the upload check: always `Content-Type: text/plain; charset=utf-8`, `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff` (the browser may not reinterpret it as HTML), and `Content-Security-Policy: default-src 'none'; sandbox`. Likewise, magic bytes only check the **start** of a file: an image/PDF may carry extra data after its header (polyglot), and PDFs can contain scripts that a PDF viewer may run once the user opens the downloaded file. The same serving headers prevent the browser from rendering any of these inline from our origin. No antivirus scanning is performed.
+
+### Storage
+
+- Files live in `UPLOAD_DIR` (default `storage/uploads/`, gitignored; startup fails if it is inside `public/`). They are never served by `express.static`; the only way out is the access-checked download endpoint.
+- On-disk name: a server-generated UUID v4 without dashes (32 hex chars, no extension), written with `flag: 'wx'`, mode `0600`. The client's filename is never used as a path.
+- `resolveStoredPath()` accepts only `^[0-9a-f]{32}$` and verifies the resolved path's parent is exactly the upload directory, so path traversal is impossible even if a DB value were tampered with.
+- The original filename is kept for display only: basename only (`../../evil.png` → `evil.png`), NFC-normalized, control/format characters (incl. bidi overrides, zero-width) and `<>:"/\|?*` removed, trimmed, max 255 characters. Sent back via `Content-Disposition` with an ASCII fallback plus RFC 5987 `filename*=UTF-8''…`.
+- **No orphans:** multer uses memory storage, so a rejected upload never touches the disk. If the DB insert fails after the write, the file is unlinked. Deleting an attachment, a task, or a project deletes the rows first and then the files (a failed unlink can only leave an unreferenced file, never a row pointing to a missing file). On startup `sweepOrphans()` removes any 32-hex file without a row.
+- Tests use a private `os.tmpdir()` directory per test process, removed afterwards.
+
+### Download headers
+
+`Content-Type` (detected type from the allowlist; TXT as `text/plain; charset=utf-8`), `Content-Disposition: attachment; filename=…`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, `Cache-Control: no-store`, `Cross-Origin-Resource-Policy: same-origin`, `Content-Length`.

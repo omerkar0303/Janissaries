@@ -48,4 +48,25 @@ All routes require a session (401 otherwise). Every POST/PATCH/DELETE also requi
 
 Task `status` is one of `todo`, `doing`, `done`.
 
+## API (Phase 4) — attachments
+
+All routes require a session (401 otherwise). POST/DELETE also require `X-CSRF-Token`.
+
+| Method | Path | Who |
+|---|---|---|
+| POST | `/api/tasks/:taskId/attachments` | project owner. `multipart/form-data` with exactly one part, a file named `file` |
+| GET | `/api/tasks/:taskId/attachments` | same as task read. Query: `limit`, `offset` |
+| GET | `/api/attachments/:id` | same as task read (metadata) |
+| GET | `/api/attachments/:id/download` | same as task read (file, always as a download) |
+| DELETE | `/api/attachments/:id` | project owner or admin |
+
+Allowed types: PNG, JPEG (`.jpg`/`.jpeg`), GIF, PDF, TXT. Max 5 MB per file (`MAX_UPLOAD_BYTES`), max 10 files per task (`MAX_ATTACHMENTS_PER_TASK`). Files are stored in `UPLOAD_DIR` (default `storage/uploads/`, gitignored, outside `public/`).
+
+Example:
+
+```sh
+curl -b "sid=..." -H "X-CSRF-Token: ..." -F "file=@diagram.png;type=image/png" \
+  http://localhost:3000/api/tasks/<taskId>/attachments
+```
+
 See [SECURITY.md](SECURITY.md) for the security design.
