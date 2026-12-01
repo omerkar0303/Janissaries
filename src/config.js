@@ -70,6 +70,7 @@ function loadConfig() {
     uploadDir,
     publicDir,
     maxUploadBytes: intFromEnv('MAX_UPLOAD_BYTES', 5 * 1024 * 1024, 1024, 20 * 1024 * 1024),
+    maxAttachmentsPerTask: intFromEnv('MAX_ATTACHMENTS_PER_TASK', 10, 1, 50),
     rootDir: ROOT_DIR,
   });
 }
