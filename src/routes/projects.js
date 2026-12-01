@@ -10,6 +10,9 @@ const { validateBody, validateQuery } = require('../middleware/validate');
 const { loadResource } = require('../middleware/loadResource');
 const { projectCreateSchema, projectUpdateSchema, projectListQuerySchema } = require('../validation/projectSchemas');
 const { taskCreateSchema, taskListQuerySchema } = require('../validation/taskSchemas');
+const attachments = require('../models/attachmentModel');
+const storage = require('../services/attachmentStorage');
+const { getDb } = require('../db');
 
 function createProjectsRouter() {
   const router = express.Router();
@@ -48,7 +51,13 @@ function createProjectsRouter() {
   );
 
   router.delete('/:id', ...loadResource('id', projects.findById, access.canDeleteProject), (req, res) => {
-    projects.remove(req.resource.id);
+    // Collect file names, then delete the project (tasks + attachment rows cascade), then the files.
+    const storedNames = getDb().transaction(() => {
+      const names = attachments.storedNamesByProject(req.resource.id);
+      projects.remove(req.resource.id);
+      return names;
+    })();
+    storage.removeAllQuietly(storedNames);
     res.status(204).end();
   });
 

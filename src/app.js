@@ -15,6 +15,8 @@ const { createProjectsRouter } = require('./routes/projects');
 const { createTasksRouter } = require('./routes/tasks');
 const { createCommentsRouter } = require('./routes/comments');
 const { createSearchRouter } = require('./routes/search');
+const { createAttachmentsRouter } = require('./routes/attachments');
+const { ensureUploadDir } = require('./services/attachmentStorage');
 
 /**
  * @param {object} [options]
@@ -23,6 +25,7 @@ const { createSearchRouter } = require('./routes/search');
 function createApp(options = {}) {
   // Open the DB (and apply schema) at startup so misconfiguration fails fast.
   getDb();
+  ensureUploadDir();
 
   const app = express();
 
@@ -57,7 +60,7 @@ function createApp(options = {}) {
   api.use('/comments', createCommentsRouter());
   api.use('/search', createSearchRouter());
 
-  // Phase 4+: attachments router mounts here.
+  api.use('/attachments', createAttachmentsRouter());
 
   api.use(apiNotFound);
   app.use('/api', api);

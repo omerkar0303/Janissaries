@@ -42,4 +42,17 @@ function toCommentDto(c) {
   };
 }
 
-module.exports = { toProjectDto, toTaskDto, toCommentDto };
+/** stored_name (the on-disk name) and access-check columns are never exposed. */
+function toAttachmentDto(a) {
+  return {
+    id: a.id,
+    task_id: a.task_id,
+    filename: a.original_name,
+    mime_type: a.mime_type,
+    size_bytes: a.size_bytes,
+    uploader: { id: a.uploader_id, username: a.uploader_username },
+    created_at: a.created_at,
+  };
+}
+
+module.exports = { toProjectDto, toTaskDto, toCommentDto, toAttachmentDto };

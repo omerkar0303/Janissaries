@@ -10,6 +10,11 @@ const { validateBody, validateQuery } = require('../middleware/validate');
 const { loadResource } = require('../middleware/loadResource');
 const { taskUpdateSchema } = require('../validation/taskSchemas');
 const { commentCreateSchema, commentListQuerySchema } = require('../validation/commentSchemas');
+const { attachmentListQuerySchema } = require('../validation/attachmentSchemas');
+const attachments = require('../models/attachmentModel');
+const storage = require('../services/attachmentStorage');
+const { uploadPipeline, handleList } = require('./attachments');
+const { getDb } = require('../db');
 
 function createTasksRouter() {
   const router = express.Router();
@@ -40,9 +45,31 @@ function createTasksRouter() {
   );
 
   router.delete('/:id', ...loadResource('id', tasks.findById, access.canDeleteTask), (req, res) => {
-    tasks.remove(req.resource.id);
+    // Collect file names, then delete the task (attachment rows cascade), then the files.
+    const storedNames = getDb().transaction(() => {
+      const names = attachments.storedNamesByTask(req.resource.id);
+      tasks.remove(req.resource.id);
+      return names;
+    })();
+    storage.removeAllQuietly(storedNames);
     res.status(204).end();
   });
+
+  // ---------- Attachments on a task (same visibility as the task) ----------
+
+  router.get(
+    '/:taskId/attachments',
+    ...loadResource('taskId', tasks.findById, access.canViewAttachment),
+    validateQuery(attachmentListQuerySchema),
+    handleList
+  );
+
+  // Order matters: auth + CSRF (API level) and the access check run before the body is parsed.
+  router.post(
+    '/:taskId/attachments',
+    ...loadResource('taskId', tasks.findById, access.canUploadAttachment),
+    ...uploadPipeline
+  );
 
   // ---------- Comments on a task (public projects only) ----------
 
