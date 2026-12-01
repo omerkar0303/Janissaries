@@ -2,6 +2,19 @@
 
 process.env.NODE_ENV = 'test';
 
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+// Each test file runs in its own process: give it a private temp upload directory (never
+// storage/uploads) and remove it when the process exits. Must be set before config loads.
+const UPLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'janissaries-uploads-'));
+process.env.UPLOAD_DIR = UPLOAD_DIR;
+function removeUploadDir() {
+  fs.rmSync(UPLOAD_DIR, { recursive: true, force: true });
+}
+process.on('exit', removeUploadDir);
+
 const crypto = require('node:crypto');
 const request = require('supertest');
 const { createApp } = require('../src/app');
@@ -86,7 +99,32 @@ async function createComment(app, who, taskId, body = 'hello') {
   return res.body.comment;
 }
 
+// ---------- Upload fixtures (built in memory) ----------
+
+const FIXTURES = {
+  png: () => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), crypto.randomBytes(64)]),
+  jpeg: () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), crypto.randomBytes(64)]),
+  gif: () => Buffer.concat([Buffer.from('GIF89a', 'ascii'), crypto.randomBytes(64)]),
+  pdf: () => Buffer.from(`%PDF-1.4\n% ${crypto.randomBytes(8).toString('hex')}\n%%EOF\n`, 'ascii'),
+  txt: () => Buffer.from(`hello attachment ${crypto.randomBytes(4).toString('hex')} — ünïcödé\n`, 'utf8'),
+};
+
+/** Upload one file as `who`. Returns the supertest request (await it / chain .expect). */
+function upload(app, who, taskId, { buffer, filename, contentType }) {
+  return as(app, who).post(`/api/tasks/${taskId}/attachments`).attach('file', buffer, { filename, contentType });
+}
+
+/** Files currently in the test upload directory (excluding nothing: the dir starts empty). */
+function uploadedFiles() {
+  return fs.readdirSync(UPLOAD_DIR).sort();
+}
+
 module.exports = {
+  UPLOAD_DIR,
+  removeUploadDir,
+  FIXTURES,
+  upload,
+  uploadedFiles,
   makeApp,
   register,
   sessionCookie,
