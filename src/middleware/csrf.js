@@ -14,12 +14,28 @@ function hasBody(req) {
   return (len !== undefined && len !== '0') || req.headers['transfer-encoding'] !== undefined;
 }
 
+// The single route that accepts multipart: POST /api/tasks/<uuid>/attachments (path relative to /api).
+const UPLOAD_PATH_RE = /^\/tasks\/[0-9a-fA-F-]{36}\/attachments$/;
+
+function isUploadRequest(req) {
+  return req.method === 'POST' && UPLOAD_PATH_RE.test(req.path);
+}
+
 /**
  * State-changing API requests must be JSON. A plain cross-site HTML form can only send
  * urlencoded/multipart/text bodies, and a cross-site fetch with JSON needs a CORS preflight
  * that this server never approves.
+ * Exception: the upload route must be multipart/form-data (and only that). Because a
+ * cross-site form CAN send multipart, that route relies on the Origin check and the
+ * X-CSRF-Token header (which a form cannot set), both enforced before the body is parsed.
  */
 function requireJsonBody(req, res, next) {
+  if (isUploadRequest(req)) {
+    if (!req.is('multipart/form-data')) {
+      return next(unsupportedMediaType('Content-Type must be multipart/form-data'));
+    }
+    return next();
+  }
   if (SAFE_METHODS.has(req.method) || !hasBody(req)) return next();
   if (!req.is('application/json')) return next(unsupportedMediaType());
   return next();

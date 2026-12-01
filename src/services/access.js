@@ -113,6 +113,25 @@ function canDeleteComment(actor, comment) {
   );
 }
 
+// ---------- Attachments (Phase 4) ----------
+// Attachments follow their task's rules. Targets are task rows (upload) or attachment rows
+// loaded with { project_owner_id, project_visibility }.
+
+/** Upload: project owner only (same as editing a task; admins do not upload). */
+function canUploadAttachment(actor, task) {
+  return isProjectOwner(actor, task);
+}
+
+/** List / metadata / download: same as reading the project. */
+function canViewAttachment(actor, target) {
+  return canViewProject(actor, target);
+}
+
+/** Delete: project owner or any admin (same as deleting a task). */
+function canDeleteAttachment(actor, attachment) {
+  return Boolean(attachment) && (isProjectOwner(actor, attachment) || isAdmin(actor));
+}
+
 module.exports = {
   isAdmin,
   canViewPublicProfile,
@@ -129,4 +148,7 @@ module.exports = {
   canComment,
   canEditComment,
   canDeleteComment,
+  canUploadAttachment,
+  canViewAttachment,
+  canDeleteAttachment,
 };
