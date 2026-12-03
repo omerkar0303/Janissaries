@@ -69,4 +69,20 @@ curl -b "sid=..." -H "X-CSRF-Token: ..." -F "file=@diagram.png;type=image/png" \
   http://localhost:3000/api/tasks/<taskId>/attachments
 ```
 
+## Frontend (Phase 5)
+
+Open http://localhost:3000 after `npm start`. Single-page UI (vanilla JS modules, hash routes, no build step, no extra dependencies):
+
+| Route | View |
+|---|---|
+| `#/login`, `#/register` | Log in / create account |
+| `#/projects` | Dashboard: own + public projects (admin: all), filters, sort, create |
+| `#/projects/:id` | Kanban board (todo / doing / done), filters, sort, new task, ←/→ to move tasks |
+| `#/tasks/:id` | Task detail: edit, attachments (upload / download / delete), comments (public projects only) |
+| `#/search?q=` | F7 search over projects and tasks you may view |
+| `#/profile`, `#/users/:id` | Own profile (edit) / public profile |
+| `#/admin` | Admin: enable / disable users |
+
+Demo: `npm run seed`, then log in as `alice` (owner of a public and a private project), `bob` (can comment on alice's public project, cannot see the private one) and `admin` (sees everything, moderates by deleting, disables users). Press `/` to jump to search.
+
 See [SECURITY.md](SECURITY.md) for the security design.

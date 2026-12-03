@@ -124,3 +124,15 @@ A file is accepted only if three things agree: the type **detected from its byte
 ### Download headers
 
 `Content-Type` (detected type from the allowlist; TXT as `text/plain; charset=utf-8`), `Content-Disposition: attachment; filename=…`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, `Cache-Control: no-store`, `Cross-Origin-Resource-Policy: same-origin`, `Content-Length`.
+
+## Frontend (Phase 5)
+
+Vanilla HTML/CSS/ES modules in `public/` — no framework, no new dependencies, no CDN/external fonts.
+
+- **Static serving**: `express.static` serves only `public/`. The `/api` router is mounted first and ends in a JSON 404, so unknown `/api/*` paths (even `/api/index.html`) never return HTML. The UI uses **hash routing** (`#/projects/<id>`), so there is no SPA fallback: unknown non-API paths still get the 404 page. `storage/`, `data/`, `src/`, `.env` are outside `public/` and are never reachable (tested, including encoded traversal).
+- **CSP unchanged**: `script-src 'self'`, `style-src 'self'`, `script-src-attr 'none'`, no `'unsafe-inline'`/`'unsafe-eval'`. The HTML has no inline `<script>`, `<style>`, `style=` or `on*=` attributes; JS is loaded as `<script type="module" src="/js/app.js">`.
+- **DOM XSS**: all user/API data (names, descriptions, comments, filenames, usernames, search terms, error messages) is rendered with `createElement` + text nodes via `public/js/dom.js`. `el()` refuses `on*`, `style`, `src`, `srcdoc` attributes and only allows `href` values that are internal `#/…` routes or `/api/attachments/<uuid>/download`. A test scans `public/js` for `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`, string timers, `localStorage`/`sessionStorage`, `document.cookie`.
+- **Session & CSRF on the client**: the session stays in the HttpOnly cookie (`credentials: 'same-origin'`). The CSRF token is held in a JS module variable only (never web storage, cookies, or the DOM), restored on reload from `GET /api/auth/me`, and sent as `X-CSRF-Token` on every POST/PATCH/DELETE — including multipart uploads, where `Content-Type` is left to the browser so the boundary is intact. A stale token (403 `Invalid CSRF token`) triggers one refresh from `/api/auth/me` and a single retry.
+- **Errors**: 401 clears the in-memory session and shows the login view; 403 shows "Not found, or you do not have access" (same text for both, like the server); 400 shows the server's fixed message plus per-field `details`; 409/413/415/429 show fixed messages. Forms use `novalidate` so the server's zod validation is the single source of truth.
+- **Role-aware UI is cosmetic**: edit/delete/upload buttons and the admin link follow `access.js` rules for convenience, but every action is enforced server-side. Comment forms are not shown on private projects (the server returns 403 anyway).
+- **Downloads**: a plain link to `/api/attachments/<id>/download`; the server answers with `Content-Disposition: attachment`, `nosniff` and `CSP: sandbox`. Uploaded files are never displayed inline (no `<img>` of user uploads).
