@@ -3,13 +3,42 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Task Board</title>
+  <meta name="referrer" content="no-referrer">
+  <title>Janissaries Task Board</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/styles.css">
+  <script type="module" src="/js/app.js"></script>
 </head>
 <body>
-  <main class="container narrow">
-    <h1>Task Board</h1>
-    <p>Placeholder — the dashboard UI is built in Phase 5.</p>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#/projects">Janissaries <span class="brand-sub">Task Board</span></a>
+      <nav id="nav" class="nav" aria-label="Main" hidden>
+        <a href="#/projects" data-nav="projects">Projects</a>
+        <a href="#/search" data-nav="search">Search</a>
+        <a href="#/admin" id="nav-admin" data-nav="admin" hidden>Admin</a>
+        <form id="nav-search" class="nav-search" role="search" novalidate>
+          <input type="search" name="q" maxlength="100" placeholder="Search projects &amp; tasks (/)" aria-label="Search projects and tasks" autocomplete="off">
+        </form>
+        <a href="#/profile" id="nav-user" class="nav-user" data-nav="profile">
+          <span id="nav-username"></span>
+          <span id="nav-role" class="badge"></span>
+        </a>
+        <button type="button" id="logout" class="btn btn-ghost btn-sm">Log out</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="container">
+    <div id="alert" class="alert" role="status" aria-live="polite" hidden></div>
+  </div>
+
+  <main id="view" class="container" tabindex="-1">
+    <p class="muted">Loading…</p>
   </main>
+
+  <noscript>
+    <div class="container"><p class="alert alert-error">This application requires JavaScript.</p></div>
+  </noscript>
 </body>
 </html>
