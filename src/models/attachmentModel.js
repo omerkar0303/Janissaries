@@ -24,7 +24,7 @@ function findById(id) {
 }
 
 function listByTask(taskId, { limit, offset }) {
-  return stmt(`${SELECT_ATTACHMENT} WHERE a.task_id = ? ORDER BY a.created_at ASC, a.id LIMIT ? OFFSET ?`).all(
+  return stmt(`${SELECT_ATTACHMENT} WHERE a.task_id = ? ORDER BY a.created_at ASC, a.rowid LIMIT ? OFFSET ?`).all(
     taskId,
     limit,
     offset

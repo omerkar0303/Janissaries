@@ -33,4 +33,4 @@ function createRateLimiters(overrides = {}) {
   };
 }
 
-module.exports = { createRateLimiters, RATE_LIMIT_MESSAGE: MESSAGE };
+module.exports = { createRateLimiters };

@@ -40,7 +40,7 @@ function remove(id) {
 }
 
 function listByTask(taskId, { limit, offset }) {
-  return stmt(`${SELECT_COMMENT} WHERE c.task_id = ? ORDER BY c.created_at ASC, c.id LIMIT ? OFFSET ?`).all(
+  return stmt(`${SELECT_COMMENT} WHERE c.task_id = ? ORDER BY c.created_at ASC, c.rowid LIMIT ? OFFSET ?`).all(
     taskId,
     limit,
     offset
