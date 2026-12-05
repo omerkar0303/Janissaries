@@ -1,14 +1,32 @@
 # Janissaries
-## Setup
+Secure team Kanban task board — Node.js 20+, Express 5, SQLite (better-sqlite3), vanilla JS frontend.
+
+## Run it (4 commands)
 
 ```bash
-npm install
-cp .env.example .env   # then set SESSION_SECRET and SEED_PASSWORD to real values
-npm run seed           # demo accounts admin, alice, bob (password = SEED_PASSWORD)
-                       # + alice's demo board: 1 public project (tasks + comments), 1 private project
-npm start
-npm test
+npm ci                  # exact pinned versions from package-lock.json
+cp .env.example .env    # then edit .env: set SESSION_SECRET (32+ random chars) and SEED_PASSWORD (12+ chars)
+npm run seed            # demo users + data; safe to re-run (idempotent)
+npm start               # http://localhost:3000
 ```
+
+Generate a `SESSION_SECRET` with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. The server refuses to start with the placeholder, and the seed refuses the placeholder password.
+
+Run the automated tests (121, including the localhost-only red-team suite in `tests/redteam.test.js`) with `npm test`. They use in-memory/temp databases and temp upload directories, never `data/` or `storage/uploads/`.
+
+## Seeded test accounts
+
+All accounts use the password you set as `SEED_PASSWORD` in `.env` (no password is stored in the repo).
+
+| Role | Username | Notes |
+|---|---|---|
+| admin | `admin` | sees all projects, disables users, deletes any content |
+| admin | `dana` | owns "Security Awareness Week" (public) and "Admin Ops Checklist" (private) |
+| user | `alice` | owns "Website Relaunch" (public, with a PNG attachment) and "Alice Private Notes" (private); has private phone/bio |
+| user | `bob` | owns "Mobile App MVP" (public, with a PDF attachment) and "Bob Hiring Plan" (private) |
+| user | `charlie` | owns "Open Source Docs" and "Office Move" (both public) |
+
+Seed data: 5 users, 8 projects (5 public, 3 private), 30 tasks, 15 comments (public projects only), 2 attachments — 60 records.
 
 ## API (Phase 2)
 
@@ -83,6 +101,6 @@ Open http://localhost:3000 after `npm start`. Single-page UI (vanilla JS modules
 | `#/profile`, `#/users/:id` | Own profile (edit) / public profile |
 | `#/admin` | Admin: enable / disable users |
 
-Demo: `npm run seed`, then log in as `alice` (owner of a public and a private project), `bob` (can comment on alice's public project, cannot see the private one) and `admin` (sees everything, moderates by deleting, disables users). Press `/` to jump to search.
+Demo: after `npm run seed`, log in as `alice` (owns a public and a private project), then as `bob` (can read and comment on alice's public project, gets 403 on "Alice Private Notes"), then as `admin` or `dana` (see everything, moderate by deleting, disable users). Press `/` to jump to search.
 
 See [SECURITY.md](SECURITY.md) for the security design.
